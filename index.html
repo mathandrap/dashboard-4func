@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4 Funcionários — KPIs</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0a;--surface:#111;--surface2:#1a1a1a;--border:rgba(255,255,255,0.07);--red:#dc2626;--red-dim:rgba(220,38,38,0.12);--text:#f0f0f0;--muted:#666;--muted2:#333;--green:#22c55e;--amber:#f59e0b;--blue:#60a5fa;--purple:#a78bfa}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Sora',sans-serif;min-height:100vh;padding-bottom:40px}
+.header{padding:22px 18px 18px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:10;display:flex;align-items:center;justify-content:space-between}
+.launch-tag{font-family:'DM Mono',monospace;font-size:10px;color:var(--red);letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px}
+.header h1{font-size:19px;font-weight:700;letter-spacing:-.02em}
+.header-date{font-size:11px;color:var(--muted);margin-top:2px;font-family:'DM Mono',monospace}
+.refresh-btn{width:34px;height:34px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;transition:all .2s;flex-shrink:0}
+.refresh-btn:hover{color:var(--text);border-color:var(--red)}
+.refresh-btn.spin{animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.content{padding:18px;display:flex;flex-direction:column;gap:22px}
+.status-bar{display:flex;align-items:center;gap:8px;padding:9px 13px;background:var(--surface);border:1px solid var(--border);border-radius:10px;font-size:12px;color:var(--muted)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);animation:pulse 2s ease-in-out infinite;flex-shrink:0}
+.dot.err{background:#ef4444;box-shadow:0 0 6px #ef4444;animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.status-bar .updated{margin-left:auto;font-family:'DM Mono',monospace;font-size:10px}
+.sec-label{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:9px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:15px 13px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent,var(--red));opacity:.7}
+.kpi.g{--accent:var(--green)}.kpi.b{--accent:var(--blue)}.kpi.a{--accent:var(--amber)}.kpi.p{--accent:var(--purple)}
+.kpi-label{font-size:11px;color:var(--muted);margin-bottom:5px}
+.kpi-value{font-size:20px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.kpi-value.load{color:var(--muted2);font-size:15px}
+.kpi-sub{font-size:10px;color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace}
+.funil-wrap{display:flex;flex-direction:column}
+.fstep{display:flex;align-items:center;gap:11px;padding:11px 13px;background:var(--surface);border:1px solid var(--border);position:relative}
+.fstep:first-child{border-radius:13px 13px 0 0}.fstep:last-child{border-radius:0 0 13px 13px}
+.fstep+.fstep{border-top:none}
+.ficon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.finfo{flex:1;min-width:0}
+.fname{font-size:12px;font-weight:500}
+.fbar-t{height:3px;background:var(--surface2);border-radius:2px;margin-top:5px;overflow:hidden}
+.fbar{height:100%;border-radius:2px;transition:width 1s ease}
+.fright{text-align:right;flex-shrink:0}
+.fnum{font-size:14px;font-weight:700;font-family:'DM Mono',monospace}
+.fpct{font-size:10px;color:var(--muted);font-family:'DM Mono',monospace}
+.farrow{position:absolute;right:14px;bottom:-8px;font-size:10px;color:var(--muted2);z-index:1}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:15px}
+.chart-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.chart-title{font-size:13px;font-weight:600}
+.toggles{display:flex;gap:4px}
+.tbtn{font-size:10px;padding:3px 9px;border-radius:20px;border:1px solid var(--border);background:none;color:var(--muted);cursor:pointer;font-family:'DM Mono',monospace;transition:all .15s}
+.tbtn.on{background:var(--red-dim);color:var(--red);border-color:rgba(220,38,38,.3)}
+.tcard{background:var(--surface);border:1px solid var(--border);border-radius:13px;overflow:hidden}
+.tscroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:11px}
+thead tr{background:var(--surface2)}
+th{padding:9px 11px;text-align:right;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);font-weight:400;white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:8px 11px;text-align:right;color:var(--text);border-top:1px solid var(--border);font-family:'DM Mono',monospace;font-size:11px;white-space:nowrap}
+td:first-child{text-align:left;color:var(--muted)}
+.tfoot td{border-top:1px solid rgba(220,38,38,.25);color:var(--red);font-weight:600}
+.err-bar{background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.2);border-radius:10px;padding:12px 14px;font-size:12px;color:#f87171;display:none}
+</style>
+</head>
+<body>
+<div class="header">
+  <div>
+    <div class="launch-tag">Lançamento ativo</div>
+    <h1>4 Funcionários</h1>
+    <div class="header-date">19/05 → 08/06/2026</div>
+  </div>
+  <button class="refresh-btn" id="refreshBtn" onclick="load()" title="Atualizar">↻</button>
+</div>
+
+<div class="content">
+  <div class="err-bar" id="errBar">Não foi possível carregar os dados. Verifique se a planilha está pública.</div>
+
+  <div class="status-bar">
+    <div class="dot" id="dot"></div>
+    <span id="statusMsg" style="color:var(--muted)">carregando...</span>
+    <span class="updated" id="updatedAt"></span>
+  </div>
+
+  <div>
+    <div class="sec-label">totais do período</div>
+    <div class="grid2">
+      <div class="kpi"><div class="kpi-label">Investimento</div><div class="kpi-value load" id="k-inv">...</div><div class="kpi-sub">acumulado</div></div>
+      <div class="kpi g"><div class="kpi-label">Leads</div><div class="kpi-value load" id="k-leads">...</div><div class="kpi-sub">total CRM</div></div>
+      <div class="kpi a"><div class="kpi-label">CPL Grupo</div><div class="kpi-value load" id="k-cpl">...</div><div class="kpi-sub">invest. ÷ membros</div></div>
+      <div class="kpi p"><div class="kpi-label">Grupo WhatsApp</div><div class="kpi-value load" id="k-wa">...</div><div class="kpi-sub">membros hoje</div></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="kpi b"><div class="kpi-label">CTR</div><div class="kpi-value load" id="k-ctr">...</div><div class="kpi-sub">cliques ÷ impressões</div></div>
+    <div class="kpi"><div class="kpi-label">Impressões</div><div class="kpi-value load" id="k-imp">...</div><div class="kpi-sub">total período</div></div>
+  </div>
+
+  <div>
+    <div class="sec-label">funil de conversão</div>
+    <div class="funil-wrap" id="funil"><div style="padding:20px;text-align:center;color:var(--muted);font-size:12px">carregando...</div></div>
+  </div>
+
+  <div>
+    <div class="chart-card">
+      <div class="chart-head">
+        <div class="chart-title">evolução diária</div>
+        <div class="toggles">
+          <button class="tbtn on" onclick="setM('leads',this)">leads</button>
+          <button class="tbtn" onclick="setM('inv',this)">invest.</button>
+          <button class="tbtn" onclick="setM('wa',this)">whats</button>
+        </div>
+      </div>
+      <svg id="chart" viewBox="0 0 340 110" style="width:100%;height:110px;display:block"></svg>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-label">dados por dia</div>
+    <div class="tcard">
+      <div class="tscroll">
+        <table>
+          <thead><tr><th>Data</th><th>Leads</th><th>Invest.</th><th>WhatsApp</th><th>CPL Grupo</th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="5" style="text-align:center;padding:20px;color:var(--muted)">carregando...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const ID = '1YXDiYx-Xq4btFenOMDUdxg36xDvLGQq2RJeGCPmXfgI';
+const CONS = '🔄 Consolidado por Dia';
+let cData = {leads:[],inv:[],wa:[]};
+let rows = [];
+
+function gurl(sheet, range){
+  return `https://docs.google.com/spreadsheets/d/${ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheet)}&range=${range}`;
+}
+
+async function fetchG(sheet, range){
+  const r = await fetch(gurl(sheet, range));
+  const t = await r.text();
+  const j = JSON.parse(t.replace(/^[^{]*/,'').replace(/\}\s*\)\s*;?\s*$/,'}'));
+  return j.table ? j.table.rows : [];
+}
+
+function cv(row, i){
+  if(!row||!row.c||!row.c[i]||row.c[i].v===null||row.c[i].v===undefined) return null;
+  return row.c[i].v;
+}
+
+function pn(v){
+  if(v===null||v===undefined) return 0;
+  if(typeof v==='number') return v;
+  return parseFloat(String(v).replace('R$','').replace(/\./g,'').replace(',','.').trim())||0;
+}
+
+// Parse Date(2026,4,19) -> "19/05"
+function parseDate(v){
+  if(!v) return null;
+  const s = String(v);
+  const m = s.match(/Date\((\d+),(\d+),(\d+)\)/);
+  if(m){
+    const y=parseInt(m[1]), mo=parseInt(m[2])+1, d=parseInt(m[3]);
+    return { label: String(d).padStart(2,'0')+'/'+String(mo).padStart(2,'0'), y, mo, d };
+  }
+  return null;
+}
+
+function fmt(n,t){
+  if(n===null||n===undefined||isNaN(n)||n===0&&t!=='num') return '—';
+  if(t==='brl') return 'R$ '+Math.round(n).toLocaleString('pt-BR');
+  if(t==='brl2') return 'R$ '+n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  if(t==='pct') return (n*100).toFixed(1)+'%';
+  if(t==='num') return Math.round(n).toLocaleString('pt-BR');
+  if(t==='k') return n>=1000?(n/1000).toFixed(1)+'k':Math.round(n).toString();
+  return n;
+}
+
+async function load(){
+  const btn=document.getElementById('refreshBtn');
+  btn.classList.add('spin');
+  document.getElementById('errBar').style.display='none';
+  document.getElementById('statusMsg').textContent='atualizando...';
+  document.getElementById('statusMsg').style.color='var(--muted)';
+
+  try{
+    // Consolodado: A=data, B=dia, C=imp, D=clic, E=lpv, F=inv, G=leads, H=wa, I=cpl_grupo, J=ctr
+    const cons = await fetchG(CONS, 'A6:J28');
+
+    rows=[];
+    let tInv=0,tLeads=0,tImp=0,tClic=0,lastWA=0;
+
+    cons.forEach(r=>{
+      const dRaw = cv(r,0);
+      const d = parseDate(dRaw);
+      if(!d) return;
+
+      const imp   = pn(cv(r,2));
+      const clic  = pn(cv(r,3));
+      const lpv   = pn(cv(r,4));
+      const inv   = pn(cv(r,5));
+      const leads = pn(cv(r,6));
+      const wa    = pn(cv(r,7));
+      const cplG  = pn(cv(r,8));
+
+      tInv   += inv;
+      tLeads += leads;
+      tImp   += imp;
+      tClic  += clic;
+      if(wa>0) lastWA=wa;
+
+      rows.push({label:d.label, imp, clic, lpv, inv, leads, wa, cplG,
+        tInv, tLeads});
+    });
+
+    // KPIs
+    const ctr = tImp>0 ? tClic/tImp : 0;
+    const cplGTotal = lastWA>0 ? tInv/lastWA : 0;
+
+    set('k-inv',  fmt(tInv,'brl'));
+    set('k-leads',fmt(tLeads,'num'));
+    set('k-cpl',  fmt(cplGTotal,'brl2'));
+    set('k-wa',   fmt(lastWA,'num'));
+    set('k-ctr',  fmt(ctr,'pct'));
+    set('k-imp',  fmt(tImp,'k'));
+
+    // Funil
+    buildFunil(tImp,tClic,rows.filter(r=>r.lpv>0).reduce((a,r)=>a+r.lpv,0),tLeads,lastWA);
+
+    // Chart
+    cData.leads = rows.map(r=>({l:r.label,v:r.tLeads}));
+    cData.inv   = rows.map(r=>({l:r.label,v:r.tInv}));
+    cData.wa    = rows.map(r=>({l:r.label,v:r.wa}));
+    drawChart('leads');
+
+    // Tabela
+    buildTable();
+
+    const now=new Date();
+    document.getElementById('updatedAt').textContent=
+      now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+    document.getElementById('dot').classList.remove('err');
+    document.getElementById('statusMsg').innerHTML=
+      `<span style="color:var(--text)">${rows.length} dias carregados</span>`;
+
+  } catch(e){
+    console.error(e);
+    document.getElementById('errBar').style.display='block';
+    document.getElementById('dot').classList.add('err');
+    document.getElementById('statusMsg').textContent='erro ao carregar';
+  }
+  btn.classList.remove('spin');
+}
+
+function set(id,v){
+  const el=document.getElementById(id);
+  el.textContent=v;
+  el.classList.remove('load');
+}
+
+function buildFunil(imp,clic,lpv,leads,wa){
+  const steps=[
+    {n:'Impressões', v:imp,  c:'#378ADD'},
+    {n:'Cliques',    v:clic, c:'#60a5fa'},
+    {n:'LP Views',   v:lpv,  c:'#1D9E75'},
+    {n:'Leads CRM',  v:leads,c:'#22c55e'},
+    {n:'Grupo WhatsApp', v:wa, c:'#a78bfa'},
+  ];
+  const max=imp||1;
+  const html=steps.map((s,i)=>{
+    const pct=s.v/max*100;
+    const conv=i>0&&steps[i-1].v>0?((s.v/steps[i-1].v)*100).toFixed(1)+'%':'';
+    return `<div class="fstep">
+      <div class="ficon" style="background:${s.c}22;font-size:13px">${['👁','🖱','📄','✅','💬'][i]}</div>
+      <div class="finfo">
+        <div class="fname">${s.n}</div>
+        <div class="fbar-t"><div class="fbar" style="width:${Math.max(pct,.5)}%;background:${s.c}"></div></div>
+      </div>
+      <div class="fright">
+        <div class="fnum">${fmt(s.v,'k')}</div>
+        ${conv?`<div class="fpct">${conv}</div>`:''}
+      </div>
+      ${i<steps.length-1?'<div class="farrow">↓</div>':''}
+    </div>`;
+  }).join('');
+  document.getElementById('funil').innerHTML=html;
+}
+
+function drawChart(metric){
+  const data=cData[metric];
+  if(!data||!data.length) return;
+  const vals=data.map(d=>d.v);
+  const maxV=Math.max(...vals)||1;
+  const W=340,H=110,pt=10,pb=22,pl=8,pr=8;
+  const cW=W-pl-pr, cH=H-pt-pb;
+  const n=data.length;
+  const x=i=>pl+(n<=1?cW/2:(i/(n-1))*cW);
+  const y=v=>pt+cH-(v/maxV)*cH;
+  const cols={leads:'#22c55e',inv:'#dc2626',wa:'#a78bfa'};
+  const col=cols[metric];
+  const pts=data.map((d,i)=>`${x(i).toFixed(1)},${y(d.v).toFixed(1)}`).join(' ');
+  const apts=`${x(0).toFixed(1)},${y(0).toFixed(1)} ${pts} ${x(n-1).toFixed(1)},${y(0).toFixed(1)}`;
+  const xlabels=data.map((d,i)=>
+    (i%5===0||i===n-1)?`<text x="${x(i).toFixed(1)}" y="${H-4}" fill="rgba(255,255,255,.2)" font-size="8" text-anchor="middle" font-family="monospace">${d.l}</text>`:''
+  ).join('');
+  const lastIdx=data.reduce((a,d,i)=>d.v>0?i:a,-1);
+  document.getElementById('chart').innerHTML=`
+    <polygon points="${apts}" fill="${col}" opacity=".07"/>
+    <polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${lastIdx>=0?`<circle cx="${x(lastIdx).toFixed(1)}" cy="${y(data[lastIdx].v).toFixed(1)}" r="3.5" fill="${col}"/>`:''}
+    ${xlabels}
+  `;
+}
+
+let curMetric='leads';
+function setM(m,btn){
+  curMetric=m;
+  document.querySelectorAll('.tbtn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  drawChart(m);
+}
+
+function buildTable(){
+  if(!rows.length){
+    document.getElementById('tbody').innerHTML='<tr><td colspan="5" style="text-align:center;padding:16px;color:var(--muted)">sem dados</td></tr>';
+    return;
+  }
+  const html=rows.filter(r=>r.inv>0||r.leads>0||r.wa>0).map(r=>`
+    <tr>
+      <td>${r.label}</td>
+      <td>${r.leads>0?fmt(r.leads,'num'):'—'}</td>
+      <td>${r.inv>0?fmt(r.inv,'brl'):'—'}</td>
+      <td>${r.wa>0?fmt(r.wa,'num'):'—'}</td>
+      <td>${r.cplG>0?fmt(r.cplG,'brl2'):'—'}</td>
+    </tr>`).join('');
+
+  const last=rows[rows.length-1];
+  const cplFinal=last&&last.wa>0?last.tInv/last.wa:0;
+  const tot=`<tr class="tfoot">
+    <td>total</td>
+    <td>${fmt(last?last.tLeads:0,'num')}</td>
+    <td>${fmt(last?last.tInv:0,'brl')}</td>
+    <td>${fmt(last?last.wa:0,'num')}</td>
+    <td>${fmt(cplFinal,'brl2')}</td>
+  </tr>`;
+  document.getElementById('tbody').innerHTML=html+tot;
+}
+
+load();
+</script>
+</body>
+</html>
